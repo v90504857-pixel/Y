@@ -5,7 +5,22 @@ import os, numpy as np, cv2, glob, sys
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 HERE = os.path.dirname(os.path.abspath(__file__))
-cands = glob.glob("/usr/**/mpl_toolkits/basemap_data", recursive=True) + glob.glob("/home/**/mpl_toolkits/basemap_data", recursive=True) + glob.glob(sys.prefix + "/**/mpl_toolkits/basemap_data", recursive=True)
+# Find the basemap_data folder WITHOUT scanning the whole disk (a recursive glob over /usr and /home
+# never finishes on a GitHub runner).
+import importlib.util, site
+cands = []
+try:
+    spec = importlib.util.find_spec("mpl_toolkits.basemap_data")
+    if spec and spec.submodule_search_locations:
+        cands += list(spec.submodule_search_locations)
+except Exception:
+    pass
+dirs = list(site.getsitepackages()) + [site.getusersitepackages()]
+cands += [p + "/mpl_toolkits/basemap_data" for p in dirs if os.path.isdir(p + "/mpl_toolkits/basemap_data")]
+cands = [c for c in cands if os.path.exists(c + "/bmng.jpg")]
+if not cands:
+    sys.exit("basemap_data not found - check that `pip install basemap-data` worked")
+print("basemap_data at", cands[0])
 d = cands[0] + "/"
 bm = np.array(Image.open(d + "bmng.jpg").convert("RGB"))
 sr = np.array(Image.open(d + "shadedrelief.jpg").convert("RGB"))
