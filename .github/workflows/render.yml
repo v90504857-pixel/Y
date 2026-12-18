@@ -1,0 +1,24 @@
+name: Render video
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Setup (Python packages + Earth textures)
+        run: bash setup.sh
+      - name: Render 11 parts in parallel
+        run: |
+          echo "CPU cores: $(nproc)"
+          seq 0 10 | xargs -P "$(nproc)" -I{} python3 render.py project.py part {}
+          ls -la parts
+      - name: Join parts with voice-over
+        run: python3 render.py project.py mux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diomede-video
+          path: out.mp4
